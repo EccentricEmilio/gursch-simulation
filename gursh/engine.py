@@ -7,12 +7,12 @@ from .state import State
 
 def get_legal_moves(state: State) -> list[tuple[int, ...]]:
     moves: list[tuple[int, ...]] = []
-    player_hand = state.hands[state.current_player] 
+    sorted_hand = sorted(state.hands[state.current_player])
 
     if len(state.played_moves) % len(state.hands) == 0:
         # Lead
-        counts = Counter(player_hand)
-        for rank in sorted(counts):
+        counts = Counter(sorted_hand)
+        for rank in counts:
             for k in range(1, counts[rank] + 1):
                 moves.append((rank,) * k)
     else:
@@ -20,18 +20,13 @@ def get_legal_moves(state: State) -> list[tuple[int, ...]]:
         # Both the lowest, and all possible moves that are higher than the current highest value are legal
         
         # Above or matching the highest value
-        above_highest = [c for c in player_hand if c >= state.highest_value]
-        moves_above_highest = []
-        for r in range(len(above_highest) + 1):
-            for comb in itertools.combinations(above_highest, r):
-                if len(comb) == state.move_length and comb not in moves_above_highest:
-                    moves_above_highest.append(tuple(comb))
-        moves.extend(moves_above_highest)
-
+        cards_above_highest = [c for c in sorted_hand if c >= state.highest_value]
+        moves_above_highest = set(itertools.combinations(cards_above_highest, state.move_length))
+        
+        lowest_move = tuple(sorted_hand[:state.move_length])
+        moves = sorted(moves_above_highest)
         # Lowest move
         # Dont add the lowest move if it is already in moves_above_highest
-
-        lowest_move = tuple(sorted(player_hand)[:state.move_length])
         if lowest_move not in moves_above_highest:
             moves.append(lowest_move)
     return moves
