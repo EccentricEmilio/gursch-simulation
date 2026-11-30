@@ -2,7 +2,6 @@ import math
 import random
 from . import engine
 from .state import State
-from . import agents
 
 
 class Node:
@@ -24,7 +23,7 @@ def _ucb(child: Node, player: int, c: float) -> float:
     return exploit + explore
 
 
-def choose_move_mcts(state: State, iterations: int = 1000, c: float = 0.7, rollout_agent: agents.Agent = agents.RandomAgent()) -> dict[tuple[int, ...], int]:
+def choose_move_mcts(state: State, iterations: int = 1000, c: float = 0.7, rollout_agent=None) -> dict[tuple[int, ...], int]:
     '''
     SO-ISMCTS from the perspective of state.current_player.
     Returns {root_action: visit_count}; pick the max for the "robust child".
@@ -79,7 +78,10 @@ def choose_move_mcts(state: State, iterations: int = 1000, c: float = 0.7, rollo
                 # Phase 3: SIMULATION (rollout). We are outside the tree, so
                 # play random moves until the game ends. Nothing is stored here.
 
-                action = rollout_agent.get_action(None, legal)
+                if rollout_agent is None:
+                    action = random.choice(legal)
+                else:
+                    action = rollout_agent.get_action(None, legal)
 
             det = engine.apply_action(det, action)
 

@@ -22,7 +22,8 @@ class MaxNAgent(Agent):
     def __init__(self, simulations: int = 100):
         self.simulations = simulations
 
-    def get_action(self, observable_state: ObservableState, legal_actions: list[tuple[int, ...]]) -> tuple[int, ...]:
+    def get_action(self, observable_state: ObservableState | None, legal_actions: list[tuple[int, ...]]) -> tuple[int, ...]:
+        assert isinstance(observable_state, ObservableState)
         obs_state = state_from_observable(observable_state)
         move_values = minmax.choose_move_maxn(obs_state, simulations=self.simulations)
 
@@ -34,15 +35,16 @@ class MCTSAgent(Agent):
     def __init__(self, 
                  iterations: int = 1000, 
                  c: float = 0.7, 
-                 rollout_agent: Agent = RandomAgent()
+                 rollout_agent: Agent | None = None
                  ):
         self.iterations = iterations
         self.c = c
         self.rollout_agent = rollout_agent
 
     def get_action(self, 
-                   observable_state: ObservableState, 
+                   observable_state: ObservableState | None, 
                    legal_actions: list[tuple[int, ...]]) -> tuple[int, ...]:
+        assert isinstance(observable_state, ObservableState)
         obs_state = state_from_observable(observable_state)
         move_values = mcts.choose_move_mcts(
             obs_state, 
@@ -61,7 +63,7 @@ class MixedMaxNMCTS(Agent):
                  mcts_iterations: int = 1000, 
                  c: float = 0.7, 
                  size_limit: int = 5, 
-                 rollout_agent: Agent = RandomAgent()
+                 rollout_agent: Agent | None = None
                  ):
         self.maxN_iterations = maxN_iterations
         self.mcts_iterations = mcts_iterations
@@ -70,8 +72,9 @@ class MixedMaxNMCTS(Agent):
         self.rollout_agent = rollout_agent
 
     def get_action(self, 
-                   observable_state: ObservableState, 
+                   observable_state: ObservableState | None, 
                    legal_actions: list[tuple[int, ...]]) -> tuple[int, ...]:
+        assert isinstance(observable_state, ObservableState)
         state = state_from_observable(observable_state)
 
         if len(observable_state.own_hand) <= self.size_limit:
@@ -83,25 +86,3 @@ class MixedMaxNMCTS(Agent):
             move_values = mcts.choose_move_mcts(state, iterations=self.mcts_iterations, c=self.c, rollout_agent=self.rollout_agent)
             chosen_move = max(move_values, key=lambda k: move_values[k])
         return chosen_move
-
-
-# TODO
-class HumanAgent(Agent):
-    def get_action(self, observable_state: ObservableState, legal_actions: list[tuple[int, ...]]) -> tuple[int, ...]:
-        print("Your turn!")
-        print(f"Your hand: {observable_state.own_hand}")
-        print("Enemy info:")
-        for index, info in enumerate(list(observable_state.hand_info)):
-            if index != observable_state.viewer:
-
-                print(f"Player {index}: {min(info)} - {max(info)} are possible values")
-        print(f"Legal actions: {legal_actions}")
-        while True:
-            try:
-                action = int(input("Enter your action: "))
-                if action in legal_actions:
-                    return action
-                else:
-                    print(f"Invalid action. Please choose from {legal_actions}.")
-            except ValueError:
-                print("Invalid input. Please enter a number.")

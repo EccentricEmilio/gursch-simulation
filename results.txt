@@ -1,0 +1,24 @@
+11/30
+PS C:\Users\emils\repos\gursch-simulation> python3 tournament.py -a highest mixed:maxn=200,mcts=2000,limit=4,rollout=highest -n 2000 -j 0
+Game 2000/2000  elapsed  249.5s  eta    0.0s
+
+==============================================================================
+Games: 2000   Players: 2   Hand size: 7   Seed: 749838954   Rotate seats: True   Workers: 12
+==============================================================================
+
+UTILITY PER GAME (higher is better, zero-sum)
+Agent                                                 mean   ±95%CI      std      min   median      max    win%  gurka%
+-----------------------------------------------------------------------------------------------------------------------
+highest                                             -1.900    0.331    7.550   -30.00    -4.00    21.00   31.2%   55.6%
+mixed:maxn=200,mcts=2000,limit=4,rollout=highest     1.900    0.331    7.550   -21.00     4.00    30.00   55.6%   31.2%
+
+DECISION TIME PER MOVE (milliseconds)
+Agent                                               moves      mean       std       min    median       p95       max  think/game s
+-----------------------------------------------------------------------------------------------------------------------------------
+highest                                             11639     0.003     0.004     0.001     0.003     0.005     0.370         0.000
+mixed:maxn=200,mcts=2000,limit=4,rollout=highest    11639   256.091   231.441     7.635   175.943   596.318   843.567         1.490
+
+GAME DURATION (seconds)
+  mean 1.491   std 0.341   min 0.485   median 1.500   p95 2.000   max 2.406
+  moves per game: mean 11.6   min 8   max 14
+  total wall time: 249.51 s (0.125 s/game effective)

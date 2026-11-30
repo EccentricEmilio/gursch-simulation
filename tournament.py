@@ -19,8 +19,8 @@ Agent spec format:  name[:key=value,key=value]
     highest
     random
     maxn   : sims=<int>
-    mcts   : iters=<int>, c=<float>
-    mixed  : maxn=<int>, mcts=<int>, c=<float>, limit=<int>
+    mcts   : iters=<int>, c=<float>, rollout=<random|highest>
+    mixed  : maxn=<int>, mcts=<int>, c=<float>, limit=<int>, rollout=<random|highest>
 
 Seat rotation (on by default) shifts which agent sits in which seat every game,
 so that no agent benefits from always being the first to lead. Use
@@ -36,9 +36,24 @@ import random
 import statistics
 import sys
 import time
-from typing import Any, Sequence
+from typing import Any, Sequence, Callable
 
 import gursh as gu
+
+# Rollout Agent stuff
+
+# Rollout agents get observable_state=None, so only stateless agents work here.
+ROLLOUT_TYPES = {
+    "random": gu.agents.RandomAgent,
+    "highest": gu.agents.HighestCardAgent,
+}
+
+
+def parse_rollout(name: str) -> gu.agents.Agent:
+    name = name.strip().lower()
+    if name not in ROLLOUT_TYPES:
+        raise ValueError(f"unknown rollout agent '{name}'. Choose from: {', '.join(ROLLOUT_TYPES)}")
+    return ROLLOUT_TYPES[name]()
 
 
 # ---------------------------------------------------------------------------
@@ -46,11 +61,11 @@ import gursh as gu
 # ---------------------------------------------------------------------------
 
 # name -> (class, {cli_key: (constructor_kwarg, type)})
-AGENT_TYPES: dict[str, tuple[type, dict[str, tuple[str, type]]]] = {
+AGENT_TYPES: dict[str, tuple[type, dict[str, tuple[str, Callable]]]] = {
     "highest": (gu.agents.HighestCardAgent, {}),
     "random": (gu.agents.RandomAgent, {}),
     "maxn": (gu.agents.MaxNAgent, {"sims": ("simulations", int)}),
-    "mcts": (gu.agents.MCTSAgent, {"iters": ("iterations", int), "c": ("c", float)}),
+    "mcts": (gu.agents.MCTSAgent, {"iters": ("iterations", int), "c": ("c", float), "rollout": ("rollout_agent", parse_rollout)}),
     "mixed": (
         gu.agents.MixedMaxNMCTS,
         {
@@ -58,6 +73,7 @@ AGENT_TYPES: dict[str, tuple[type, dict[str, tuple[str, type]]]] = {
             "mcts": ("mcts_iterations", int),
             "c": ("c", float),
             "limit": ("size_limit", int),
+            "rollout": ("rollout_agent", parse_rollout),
         },
     ),
 }
