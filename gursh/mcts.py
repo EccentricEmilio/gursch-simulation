@@ -24,16 +24,7 @@ def _ucb(child: Node, player: int, c: float) -> float:
     return exploit + explore
 
 
-def get_rollout_move(legal_moves: list[tuple[int, ...]]) -> tuple[int, ...]:
-    # Rollout policy: pick a random legal move. This is the default for SO-ISMCTS.
-    # This could be replaced with a more sophisticated rollout policy, e.g. one that prefers higher cards or longer runs, but that would bias the search and might not be optimal for all players.
-    # Could be improved by using a heuristic to choose a move, e.g. highest card, longest run, etc.
-    agent = agents.HighestCardAgent()
-    return agent.get_action(None, legal_moves)  # type: ignore
-
-
-
-def choose_move_mcts(state: State, iterations: int = 1000, c: float = 0.7) -> dict[tuple[int, ...], int]:
+def choose_move_mcts(state: State, iterations: int = 1000, c: float = 0.7, rollout_agent: agents.Agent = agents.RandomAgent()) -> dict[tuple[int, ...], int]:
     '''
     SO-ISMCTS from the perspective of state.current_player.
     Returns {root_action: visit_count}; pick the max for the "robust child".
@@ -88,7 +79,7 @@ def choose_move_mcts(state: State, iterations: int = 1000, c: float = 0.7) -> di
                 # Phase 3: SIMULATION (rollout). We are outside the tree, so
                 # play random moves until the game ends. Nothing is stored here.
 
-                action = get_rollout_move(legal)
+                action = rollout_agent.get_action(None, legal)
 
             det = engine.apply_action(det, action)
 
