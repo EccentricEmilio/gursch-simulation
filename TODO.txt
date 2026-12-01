@@ -1,4 +1,12 @@
 Add special rule for 7:s
 Add depth-limited minmax with heuristic function
 Memoization in maxn: many move orders reach identical states, so a transposition table keyed on (sorted hands, hand_info, highest_value, ...) can cut work a lot.
-Fewer determinizations: your simulations=100 multiplies the whole cost. Dropping it to 10-20 gives a 5-10x speedup, with noisier values.
+Fewer determinizations: your simulations=100 multiplies the whole cost. Dropping it to 10-20 gives a 5-10x speedup, with noisier values
+
+Add an apply_action that doesnt copy state for the rollout_phase, since rollout phase only cares about the output (winner)
+
+
+Change hand represenatition form list of cards to 13 long array counter 
+
+
+Look at determinization 

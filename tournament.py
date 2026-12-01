@@ -16,11 +16,10 @@ Examples
     python tournament.py -n 200 --csv games.csv --json summary.json
 
 Agent spec format:  name[:key=value,key=value]
-    highest
-    random
+    highest, random, dump, keeplow
     maxn   : sims=<int>
-    mcts   : iters=<int>, c=<float>, rollout=<random|highest>
-    mixed  : maxn=<int>, mcts=<int>, c=<float>, limit=<int>, rollout=<random|highest>
+    mcts   : iters=<int>, c=<float>, rollout=<random|highest|dump|keeplow>
+    mixed  : maxn=<int>, mcts=<int>, c=<float>, limit=<int>, rollout=<random|highest|dump|keeplow>
 
 Seat rotation (on by default) shifts which agent sits in which seat every game,
 so that no agent benefits from always being the first to lead. Use
@@ -37,49 +36,39 @@ import statistics
 import sys
 import time
 from typing import Any, Sequence, Callable
+from functools import partial
 
 import gursh as gu
 
-# Rollout Agent stuff
-
-# Rollout agents get observable_state=None, so only stateless agents work here.
-ROLLOUT_TYPES = {
-    "random": gu.agents.RandomAgent,
-    "highest": gu.agents.HighestCardAgent,
-}
-
-
-def parse_rollout(name: str) -> gu.agents.Agent:
+def parse_rollout(name: str) -> str:
     name = name.strip().lower()
-    if name not in ROLLOUT_TYPES:
-        raise ValueError(f"unknown rollout agent '{name}'. Choose from: {', '.join(ROLLOUT_TYPES)}")
-    return ROLLOUT_TYPES[name]()
-
+    if name not in gu.policies.POLICIES:
+        raise ValueError(f"unknown rollout '{name}'. Choose from: {', '.join(gu.policies.POLICIES)}")
+    return name
 
 # ---------------------------------------------------------------------------
-# Agent registry
+# Agent regist  ry
 # ---------------------------------------------------------------------------
 
-# name -> (class, {cli_key: (constructor_kwarg, type)})
-AGENT_TYPES: dict[str, tuple[type, dict[str, tuple[str, Callable]]]] = {
-    "highest": (gu.agents.HighestCardAgent, {}),
-    "random": (gu.agents.RandomAgent, {}),
-    "maxn": (gu.agents.MaxNAgent, {"sims": ("simulations", int)}),
-    "mcts": (gu.agents.MCTSAgent, {"iters": ("iterations", int), "c": ("c", float), "rollout": ("rollout_agent", parse_rollout)}),
-    "mixed": (
-        gu.agents.MixedMaxNMCTS,
-        {
-            "maxn": ("maxN_iterations", int),
-            "mcts": ("mcts_iterations", int),
-            "c": ("c", float),
-            "limit": ("size_limit", int),
-            "rollout": ("rollout_agent", parse_rollout),
-        },
-    ),
+AGENT_TYPES: dict[str, tuple[
+    Callable[..., Any], 
+    dict[str, tuple[str, Callable[[str], Any]]]
+    ]] = {
+    "highest": (partial(gu.agents.PolicyAgent, "highest"), {}),
+    "random":  (partial(gu.agents.PolicyAgent, "random"), {}),
+    "keeplow": (partial(gu.agents.PolicyAgent, "keeplow"), {}),
+    "maxn": (partial(gu.agents.SearchAgent, maxn_limit=99),
+             {"sims": ("maxn_sims", int)}),
+    "mcts": (partial(gu.agents.SearchAgent, maxn_limit=0),
+             {"iters": ("mcts_iters", int), "c": ("c", float),
+              "rollout": ("rollout", parse_rollout)}),
+    "mixed": (gu.agents.SearchAgent,
+              {"maxn": ("maxn_sims", int), "mcts": ("mcts_iters", int), "c": ("c", float),
+               "limit": ("maxn_limit", int), "rollout": ("rollout", parse_rollout)}),
 }
 
 
-def build_agent(spec: str) -> gu.agents.Agent:
+def build_agent(spec: str) -> Any:
     """Turn a spec string like 'mixed:maxn=200,mcts=2000' into an Agent."""
     name, _, argstr = spec.partition(":")
     name = name.strip().lower()

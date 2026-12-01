@@ -1,4 +1,4 @@
-11/30
+11/30 PC
 PS C:\Users\emils\repos\gursch-simulation> python3 tournament.py -a highest mixed:maxn=200,mcts=2000,limit=4,rollout=highest -n 2000 -j 0
 Game 2000/2000  elapsed  249.5s  eta    0.0s
 
@@ -22,3 +22,36 @@ GAME DURATION (seconds)
   mean 1.491   std 0.341   min 0.485   median 1.500   p95 2.000   max 2.406
   moves per game: mean 11.6   min 8   max 14
   total wall time: 249.51 s (0.125 s/game effective)
+
+12/1 - PC
+emil@emil-CCLOUD215I5:~/repos/gursch-simulation$ python3 tournament.py -a highest mixed:maxn=200,mcts=2000,limit=4,rollout=highest -n 2000 -j 6
+Game 2000/2000  elapsed  967.0s  eta    0.0s	
+
+==============================================================================
+Games: 2000   Players: 2   Hand size: 7   Seed: 1598126009   Rotate seats: True   Workers: 6
+==============================================================================
+
+UTILITY PER GAME (higher is better, zero-sum)
+Agent                                                 mean   ±95%CI      std      min   median      max    win%  gurka%
+-----------------------------------------------------------------------------------------------------------------------
+highest                                             -2.176    0.319    7.290   -31.00    -4.00    29.00   28.9%   56.9%
+mixed:maxn=200,mcts=2000,limit=4,rollout=highest     2.176    0.319    7.290   -29.00     4.00    31.00   56.9%   28.9%
+
+DECISION TIME PER MOVE (milliseconds)
+Agent                                               moves      mean       std       min    median       p95       max  think/game s
+-----------------------------------------------------------------------------------------------------------------------------------
+highest                                             11668     0.009     0.009     0.002     0.008     0.015     0.835         0.000
+mixed:maxn=200,mcts=2000,limit=4,rollout=highest    11668   496.501   482.668    16.619   303.154  1345.966  1748.342         2.897
+
+GAME DURATION (seconds)
+  mean 2.897   std 0.951   min 0.585   median 2.805   p95 4.487   max 5.162
+  moves per game: mean 11.7   min 6   max 14
+  total wall time: 966.98 s (0.483 s/game effective)
+
+
+
+
+
+Baseline test:
+python3 -m cProfile -o prof.out tournament.py -a highest mixed:maxn=200,mcts=2000,limit=4,rollout=highest -n 20 -j 1 -q
+snakeviz prof.out
