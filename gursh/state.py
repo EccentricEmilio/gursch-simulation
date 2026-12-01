@@ -114,15 +114,24 @@ class State:
         return obs_state
 
 
-def create_new_state(hands: list = [], player_count: int = 2, hand_size: int = 3, played_moves = []):
+def create_new_state(
+        hands: list | None = None, 
+        player_count: int = 2, 
+        hand_size: int = 3, 
+        played_moves: list | None = None) -> State:    
+    # fresh list per call
+    played_moves = list(played_moves) if played_moves is not None else []
+
     deck = list(range(2, 15)) * 4
     shuffle(deck)
 
-    if hands == []:
+    if hands is None:
         hands = [
             deck[i * hand_size:(i + 1) * hand_size]
             for i in range(player_count)
         ]
+    else:
+        hands = [h[:] for h in hands]
 
     hand_info = [
         set(range(2, 15))

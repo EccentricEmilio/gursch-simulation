@@ -80,7 +80,7 @@ def choose_move_mcts(state: State, iterations: int = 1000, c: float = 0.7, rollo
                 # Phase 3: SIMULATION (rollout)
                 action = rollout_policy(det, legal)
 
-            det = engine.apply_action(det, action)
+            engine.apply_action_inplace(det, action)
 
         # Phase 4: BACKPROPAGATION. Take the final utilities of the finished
         # game and add them to every node on the path we walked. Each node

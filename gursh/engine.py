@@ -31,7 +31,8 @@ def get_legal_moves(state: State) -> list[tuple[int, ...]]:
             moves.append(lowest_move)
     return moves
 
-def apply_action(state: State, move: tuple[int, ...]) -> State:
+
+def apply_action_inplace(state: State, move: tuple[int, ...]) -> None:
     '''
     Remove move from current_player's hand
     Update .highest_value and .round_leader if necessary
@@ -40,52 +41,55 @@ def apply_action(state: State, move: tuple[int, ...]) -> State:
     Update .move_length if necessary
     Increment .current_player
     '''
-    next_state = state.copy()
 
-    is_lead_move = (len(next_state.played_moves) % len(next_state.hands) == 0)
-    is_last_move = (len(next_state.played_moves) % len(next_state.hands) == len(next_state.hands)-1)
+    is_lead_move = (len(state.played_moves) % len(state.hands) == 0)
+    is_last_move = (len(state.played_moves) % len(state.hands) == len(state.hands)-1)
 
     # If Lead move, update .move_length
     if is_lead_move:
-        next_state.move_length = len(move)
+        state.move_length = len(move)
 
     # Update .hands
     for c in move:
-        next_state.hands[next_state.current_player].remove(c)
+        state.hands[state.current_player].remove(c)
 
     # Update .played_moves
-    next_state.played_moves.append(move)
+    state.played_moves.append(move)
 
-    if all([(c >= next_state.highest_value) for c in move]):
+    if all([(c >= state.highest_value) for c in move]):
         # Response over highest value, or leading the round
         # Update highest_value and assign new eventual winner
-        next_state.highest_value = max(move)
-        next_state.round_leader = next_state.current_player
+        state.highest_value = max(move)
+        state.round_leader = state.current_player
     else:
         # Played their smallest card and is not the first round
         # max(move) == lowest card left in hand
-        next_state.hand_info[next_state.current_player] = set(range(max(move), 15))
+        state.hand_info[state.current_player] = set(range(max(move), 15))
 
     # Reset game
     if is_last_move:
-        if next_state.is_game_over():
+        if state.is_game_over():
             # If game is over
             # Dont change current_player so that get_utilites knows the round order
-            return next_state
+            return
 
         # Last player has played
         # The person which played the highest value this round
         # shall be the new .current_player
-        next_state.current_player = next_state.round_leader
+        state.current_player = state.round_leader
 
         # Reset game for new round
-        next_state.highest_value = -1
-        next_state.round_leader = -1
+        state.highest_value = -1
+        state.round_leader = -1
     else:
         # Another player shall play
         # Increment .current_player
-        next_state.current_player = (next_state.current_player + 1) % len(next_state.hands)
+        state.current_player = (state.current_player + 1) % len(state.hands)
 
+
+def apply_action(state: State, move: tuple[int, ...]) -> State:
+    next_state = state.copy()
+    apply_action_inplace(next_state, move)
     return next_state
 
 
