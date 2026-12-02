@@ -30,6 +30,7 @@ def choose_move_mcts(state: State, iterations: int = 1000, c: float = 0.7, rollo
     Returns {root_action: visit_count}; pick the max for the "robust child".
     '''
     rollout_policy = POLICIES[rollout]
+    unknown_pool = engine.unknown_pool(state)
     root_player = state.current_player
     n = len(state.hands)
     root = Node(n)
@@ -40,7 +41,7 @@ def choose_move_mcts(state: State, iterations: int = 1000, c: float = 0.7, rollo
     for _ in range(iterations):
         # --- Determinization: sample one possible world consistent with what
         # root_player knows. Everything below happens inside this one world. ---
-        det = engine.determinize_state(state, root_player)
+        det = engine.determinize_state(state, unknown_pool)
         node = root
         path: list[Node] = []   # nodes visited this iteration, for backpropagation
         expanded = False        # True once we have left the tree (expansion done)

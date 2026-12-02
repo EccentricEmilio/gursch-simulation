@@ -62,6 +62,7 @@ def maxn(state: State, cache: dict | None = None) -> list[float]:
 def choose_move_maxn(state: State, simulations: int = 100) -> dict[tuple[int, ...], float]:
     self_index = state.current_player
     legal_actions = engine.get_legal_moves(state)
+    unknown_pool = engine.unknown_pool(state)
 
     values = {action: [] for action in legal_actions}
 
@@ -71,8 +72,9 @@ def choose_move_maxn(state: State, simulations: int = 100) -> dict[tuple[int, ..
     # a lot, so that's where most hits will come from).
     cache: dict = {}
 
+
     for _ in range(simulations):
-        det_state = engine.determinize_state(state, self_index)
+        det_state = engine.determinize_state(state, unknown_pool)
 
         for action in legal_actions:
             child_state = engine.apply_action(det_state, action)

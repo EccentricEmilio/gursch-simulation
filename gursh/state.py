@@ -16,7 +16,7 @@ class ObservableState:
                                    # also leaves room to later reveal a
                                    # SPECIFIC opponent card (swap one None
                                    # for a real int) without changing shape.
-    hand_info: list[set]
+    min_value: list[int]
     viewer: int # index of hands whose observation this is (own_hand's index)
     current_player: int # index of hands whose TURN it is - not necessarily
                          # the same as viewer; this state might be built to
@@ -54,7 +54,7 @@ class ObservableState:
 @dataclass
 class State:
     hands: list[list[int]]
-    hand_info: list[set]
+    min_value: list[int]
     current_player: int # index of hands
 
     played_moves: list[tuple[int, ...]] = field(default_factory=list)  # moves that have been played
@@ -66,7 +66,7 @@ class State:
     def copy(self) -> "State":
         return State(
             hands=[hand[:] for hand in self.hands],
-            hand_info=[info.copy() for info in self.hand_info],
+            min_value=self.min_value[:],
             current_player=self.current_player,
             played_moves=self.played_moves[:],
             highest_value=self.highest_value,
@@ -82,16 +82,12 @@ class State:
             f"round_leader={self.round_leader}\n"
             f"played_moves={self.played_moves}\n"
             f"move_length={self.move_length}\n"
-            f"hand_info={self.hand_info}"
+            f"min_value={self.min_value}"
         )
 
 
     def is_game_over(self) -> bool:
-        '''
-        Check if the state is over
-        Terminal means that every person has 0 cards left, no actions left to be made
-        '''
-        return all(len(hand) == 0 for hand in self.hands)
+        return not any(self.hands)
 
 
     def get_observable_state(self, viewer: int) -> ObservableState:
@@ -102,13 +98,13 @@ class State:
 
         obs_state = ObservableState(
             hands=hands,
-            hand_info=self.hand_info,
+            min_value=self.min_value[:],
             viewer=viewer,
             current_player=self.current_player,
             highest_value=self.highest_value,
             move_length=self.move_length,
             round_leader=self.round_leader,
-            played_moves=self.played_moves
+            played_moves=self.played_moves[:]
         )
 
         return obs_state
@@ -133,14 +129,11 @@ def create_new_state(
     else:
         hands = [h[:] for h in hands]
 
-    hand_info = [
-        set(range(2, 15))
-        for _ in range(player_count)
-    ]
+    min_value = [2] * player_count
 
     return State(
         hands=hands,
-        hand_info=hand_info,
+        min_value=min_value,
         current_player=0,
         highest_value=-1,
         move_length=-1,
@@ -168,7 +161,7 @@ def state_from_observable(obs: "ObservableState") -> "State":
 
     return State(
         hands=hands,
-        hand_info=[set(s) for s in obs.hand_info],
+        min_value=list(obs.min_value),
         current_player=obs.current_player,
         played_moves=list(obs.played_moves),
         highest_value=obs.highest_value,

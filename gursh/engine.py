@@ -1,4 +1,3 @@
-from copy import deepcopy
 from collections import Counter
 import itertools
 import random
@@ -64,7 +63,7 @@ def apply_action_inplace(state: State, move: tuple[int, ...]) -> None:
     else:
         # Played their smallest card and is not the first round
         # max(move) == lowest card left in hand
-        state.hand_info[state.current_player] = set(range(max(move), 15))
+        state.min_value[state.current_player] = max(state.min_value[state.current_player], max(move))
 
     # Reset game
     if is_last_move:
@@ -93,64 +92,52 @@ def apply_action(state: State, move: tuple[int, ...]) -> State:
     return next_state
 
 
-def determinize_state(state: State, self_index: int, max_attempts: int = 500) -> State:
+FULL_DECK = Counter({rank: 4 for rank in range(2, 15)})
+def unknown_pool(state: State) -> list[int]:
     '''
-    Sample a plausible joint assignment of hands for every player other than
-    self_index, consistent with what self_index actually knows.
-
-    This must be done jointly, not one opponent at a time: a card sampled
-    into opponent A's hand is no longer available for opponent B, so
-    determinizing opponents independently can (and will) double-allocate
-    cards once there are 2+ hidden hands.
-
-    Approach: build the true pool of unknown cards (full deck minus
-    self_index's own hand and all played cards), then randomly assign each
-    other player a hand of the right size drawn only from values their
-    hand_info permits. This is a constrained bipartite assignment; a
-    feasible solution always exists (the real hidden state is one), but a
-    naive greedy pass can paint itself into a corner, so we retry with a
-    fresh random order/shuffle on failure.
+    Returns unknown pool of state from .current_player's perspective
+    The pool is not shuffled
     '''
-    other_indices = [i for i in range(len(state.hands)) if i != self_index]
+    known = Counter(state.hands[state.current_player]) + Counter([v for move in state.played_moves for v in move])
+    pool_counts = FULL_DECK - known
+    unknown_pool = list(pool_counts.elements())
+    return unknown_pool
 
-    full_deck = Counter({rank: 4 for rank in range(2, 15)})
-    known = Counter(state.hands[self_index]) + Counter([v for move in state.played_moves for v in move])
-    pool_counts = full_deck - known  # Counter subtraction drops non-positive counts
-    base_pool = list(pool_counts.elements())
+def determinize_state(state: State, unknown_pool: list[int]) -> State:
+    '''
+    Sample a plausible joint assignment of hands for every player other than .current_player
+    '''
+    other_i = [i for i in range(len(state.hands)) if i != state.current_player]
+    det_state = state.copy()
 
-    for _ in range(max_attempts):
-        working_pool = base_pool[:]
-        random.shuffle(working_pool)
-        order = other_indices[:]
-        random.shuffle(order)
+    pool = unknown_pool[:]
+    random.shuffle(pool)
 
-        assignment = {}
-        feasible = True
-        for i in order:
-            needed = len(state.hands[i])
-            allowed = state.hand_info[i]
-            candidates = [c for c in working_pool if c in allowed]
-            if len(candidates) < needed:
-                feasible = False
-                break
-            random.shuffle(candidates)
-            chosen = candidates[:needed]
-            assignment[i] = chosen
-            for c in chosen:
-                working_pool.remove(c)
+    # If no restrictions
+    if all(state.min_value[i] <= 2 for i in other_i):
+        pos = 0
+        for i in other_i:
+           n = len(state.hands[i])
+           det_state.hands[i] = pool[pos:pos +n]
+           pos += n
+        return det_state
 
-        if feasible:
-            new_state = state.copy()
-            for i in other_indices:
-                new_state.hands[i] = assignment[i]
-            return new_state
+    # Claude
+    for i in sorted(other_i, key=lambda j: state.min_value[j], reverse=True):
+        need = len(state.hands[i])
+        bound = state.min_value[i]
+        chosen, rest = [ ], []
+        for c in pool:
+            if len(chosen) < need and c >= bound:
+                chosen.append(c)
+            else:
+                rest.append(c)
+        if len(chosen) < need:
+            raise RuntimeError  
+        det_state.hands[i] = chosen
+        pool = rest
+    return det_state
 
-    raise RuntimeError(
-        "determinize_state: no feasible joint hand assignment found in "
-        f"{max_attempts} attempts. hand_info may be over-constrained, "
-        "inconsistent, or the greedy sampler needs a smarter (e.g. "
-        "backtracking / Hall's-theorem-based) assignment strategy."
-    )
 
 def get_utilities(state: State):
     '''
