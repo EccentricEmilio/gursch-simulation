@@ -31,7 +31,6 @@ def _state_key(state: State) -> tuple:
 def maxn(state: State, cache: dict | None = None) -> list[float]:
     '''
     N-player minimax with memoization (transposition table).
-    ... (keep your original docstring) ...
     The returned vector may be shared via the cache: treat it as read-only.
     '''
     if state.is_game_over():
@@ -60,7 +59,6 @@ def maxn(state: State, cache: dict | None = None) -> list[float]:
 
 
 def choose_move_maxn(state: State, simulations: int = 100) -> dict[tuple[int, ...], float]:
-    self_index = state.current_player
     legal_actions = engine.get_legal_moves(state)
     unknown_pool = engine.unknown_pool(state)
 
@@ -79,6 +77,6 @@ def choose_move_maxn(state: State, simulations: int = 100) -> dict[tuple[int, ..
         for action in legal_actions:
             child_state = engine.apply_action(det_state, action)
             vector = maxn(child_state, cache)
-            values[action].append(vector[self_index])
+            values[action].append(vector[state.current_player])
 
     return {action: mean(vals) for action, vals in values.items()}

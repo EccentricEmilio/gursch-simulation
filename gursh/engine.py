@@ -142,6 +142,7 @@ def determinize_state(state: State, unknown_pool: list[int]) -> State:
 def get_utilities(state: State):
     '''
     Assumes is_game_over == True. Returns one utility value per player
+    Accesses state.hands, state.current_player, state.played_moves[-n:]
 
     Payment model: whoever holds the highest final card (value V) is the
     loser ("gurka") and pays V to every other player. If k players tie

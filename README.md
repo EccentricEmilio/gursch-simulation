@@ -1,95 +1,69 @@
-# Gursch Game Engine (AI & Simulation Focus)
+# Gursch Simulation
 
-## Purpose
-This project implements a **Python card game engine** for the game *Gursch*.  
-The primary goal is to **simulate large numbers of games**, collect statistics, and **train/evaluate AI strategies**.
+A Python engine for the card game *Gursch* (also called Cucumber or Gurka), built to
+simulate many games between different playing strategies and compare how well they do.
+There is no user interface: games are played between automated agents from the command line.
 
-UI (terminal or web) is **secondary** and used only for debugging or visualization.
+The rules are in [`rules.txt`](rules.txt).
 
----
+## Setup
 
-## Core Design Principles
-- Game logic is **pure, deterministic, and UI-agnostic**
-- No input/output or networking inside the core engine
-- Same engine supports:
-  - AI vs AI simulation
-  - Terminal debugging
-  - Optional future UI
+Requires Python 3.12. The engine uses only the standard library; the tests also need `pytest` and `scipy`.
 
----
+```bash
+python -m venv .venv
+.venv/bin/pip install pytest scipy
+```
 
-## Architecture Overview
-- **GameState**
-  - Holds all mutable game data
-  - No I/O, no rules
-- **GameEngine**
-  - Applies rules and transitions GameState
-  - Validates moves and processes turns/rounds
-- **PlayerPolicy (interface)**
-  - Chooses moves based on state
-  - Used for AI, random play, or human adapters
+## Usage
 
-Optional:
-- Terminal UI (debug)
-- FastAPI/Web UI (viewer/playground only)
+### Tournaments
 
----
+`tournament.py` plays a series of games between agents and prints statistics per agent
+(utility, decision times). Seats rotate between games by default, so no agent always leads first.
 
-## Simulation Model
-- Core loop is pure Python:
-  ```python
-  for _ in range(N):
-      engine.play_game(policies)
-  ```
-- No web-driven game loop
-- Web/API (if used) is event-driven and non-authoritative
+```bash
+python tournament.py                                   # default matchup, 50 games
+python tournament.py -a highest mixed:maxn=200,mcts=2000,limit=4 -n 500
+python tournament.py -a random highest mcts:iters=1000 --hand-size 5 -j 8 --seed 42
+python tournament.py -n 200 --csv games.csv --json summary.json
+```
 
----
+Agent spec format: `name[:key=value,key=value]`
 
-## Card Representation
-- Uses `pydealer` internally
-- Cards are immediately converted to:
-  - Strings (e.g. `"AH"`, `"7D"`) or simple value objects
-- No external module depends on `pydealer`
+| Agent | Parameters | Strategy |
+|---|---|---|
+| `highest`, `random`, `keeplow` | none | Simple fixed rules (`gursh/policies.py`) |
+| `maxn` | `sims` | MaxN game-tree search, averaged over sampled opponent hands |
+| `mcts` | `iters`, `c`, `rollout` | Monte Carlo tree search over sampled opponent hands |
+| `mixed` | `maxn`, `mcts`, `c`, `limit`, `rollout` | MaxN when the hand has at most `limit` cards, MCTS otherwise |
 
----
+Run `python tournament.py --help` for all options.
 
-## State Ownership Rules
-- Only **GameEngine** mutates GameState
-- UI / policies may read state and propose moves
-- No direct state mutation outside engine
+### Benchmark
 
----
+`benchmark.py` times a single move decision for MaxN and MCTS across player counts,
+hand sizes and simulation counts:
 
-## Status
-- Game rules mostly implemented
-- Terminal version used to validate logic
-- Actively refactoring toward:
-  - Cleaner engine/state separation
-  - High-performance simulation and AI training
+```bash
+python benchmark.py --model 1 2 --players 2 3 --hands 3 4 --sims 10 50 --budget 10
+```
 
----
+### Tests
 
-## Game Flow
+```bash
+python -m pytest tests/
+```
 
-1. Setup Phase
-   - deal_initial_hands
-   - choose starting player
+## Code layout
 
-2. Throw Phase
-   - determine_throw_amounts
-   - swap_cards
+- `gursh/state.py`: `State`, the full game data, and `ObservableState`, one player's view with opponents' cards hidden.
+- `gursh/engine.py`: the rules as functions: legal moves, applying a move, scoring, and sampling hidden hands.
+- `gursh/policies.py`, `gursh/minmax.py`, `gursh/mcts.py`: the strategies.
+- `gursh/agents.py`: agents that pick a move given an `ObservableState` and the legal moves.
 
-3. Play Phase
-   - start_round
-   - play_rounds
-   - apply_move
-   - rule validation
+Cards are plain integers from 2 to 14 (ace = 14). A move is a tuple of cards.
 
-4. End
-   - calculate_losers
+## Not implemented
 
----
-
-**One-line summary:**  
-*A simulation-first Python card game engine designed for AI training and statistical analysis, with UI as an optional visualization layer.*
+- The variant where sevens act as jokers (described in `rules.txt`).
