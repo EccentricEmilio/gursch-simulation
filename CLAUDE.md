@@ -4,29 +4,27 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-A simulation-first Python engine for the trick-taking card game *Gursch* (a.k.a. Cucumber / Gurka; full rules in `rules.txt`), used to compare playing strategies (MaxN with determinization, SO-ISMCTS, simple heuristic policies) over many simulated games. There is no UI, and machine learning / training is out of scope. The package is named `gursh` (no "c").
+A simulation-first Python engine for the trick-taking card game *Gursch* (a.k.a. Cucumber / Gurka; full rules in `documentation/rules.txt`), used to compare playing strategies (MaxN with determinization, SO-ISMCTS, simple heuristic policies) over many simulated games. There is no UI, and machine learning / training is out of scope. The package is named `gursh` (no "c").
 
 ## Environment & commands
 
-Use the project venv at `.venv` (Python 3.12). The engine uses only the standard library; `scipy` is needed by the tests and `snakeviz` for viewing profiles. There is no requirements file or packaging config. **pytest is not installed in the venv** — install it (`.venv/bin/pip install pytest`) before running tests.
+Use the project venv at `.venv` (Python 3.12). The engine uses only the standard library; `scipy` is needed by the tests and `snakeviz` for viewing profiles. Dependencies are pinned in `documentation/requirements.txt`; there is no packaging config. `tournament.py` is meant to be run with PyPy (`pypy3`) for speed.
 
 ```bash
 # Tournament between agents (main way to evaluate strategies)
 .venv/bin/python tournament.py -a highest mixed:maxn=200,mcts=2000,limit=4 -n 500 -j 8 --seed 42
 .venv/bin/python tournament.py --help        # agent spec format: name[:key=value,...]
 
-# Timing grid for choose_move_maxn (model 1) / choose_move_mcts (model 2)
-.venv/bin/python benchmark.py --model 1 2 --players 2 3 --hands 3 4 --sims 10 50
+# Tests (configured in pytest.ini: repo root on the import path, tests/ collected)
+.venv/bin/python -m pytest
+.venv/bin/python -m pytest tests/test_get_legal_moves.py::test_exact_moves
+.venv/bin/python -m pytest "tests/test_get_legal_moves.py::test_exact_moves[response-cannot-beat]"
 
-# Tests (each test file inserts the repo root into sys.path itself)
-.venv/bin/python -m pytest tests/
-.venv/bin/python -m pytest tests/test_get_legal_moves.py::<test_name>
-
-# Profiling (prof.out in repo root is viewed with snakeviz)
-.venv/bin/python -m cProfile -o prof.out tournament.py ... && .venv/bin/snakeviz prof.out
+# Profiling (outputs go in output/)
+.venv/bin/python -m cProfile -o output/prof.out tournament.py ... && .venv/bin/snakeviz output/prof.out
 ```
 
-`tests/test_determinize.py` is stale (marked `#TODO fix this entire shit`): it still uses the removed `hand_info` field and an old `determinize_state(state, self_index)` signature, so it fails against the current engine.
+`test_determinize.py` is seeded and includes chi-square checks that the sampler deals uniformly; keep it passing when changing `determinize_state` or `unknown_pool`. Test conventions: plain `assert` with a message (no `print`), cases via `pytest.mark.parametrize` with readable `id`s, every randomized test seeded, no `sys.path` hacks or `__main__` runners.
 
 ## Architecture
 
@@ -51,4 +49,4 @@ State and rules are split into plain data + free functions (not methods on an en
 - Scoring (`get_utilities`): the player whose final-trick cards have the highest sum pays that value to every other player; ties split the cost; always zero-sum.
 - `minmax._state_key` includes the partial round's moves only in the final round — any new `State` field that affects outcomes must also be added to this key, or the cache returns wrong values.
 
-The "sevens are jokers" variant described in `rules.txt` is not implemented yet (see `TODO.txt`). `old_stuff/` holds earlier prototypes and is not used.
+The "sevens are jokers" variant described in `documentation/rules.txt` is not implemented and currently out of scope. Planned work, ranked by priority, is in `documentation/TODO.txt`; notes and results are also in `documentation/`.

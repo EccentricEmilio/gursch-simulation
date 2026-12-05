@@ -1,12 +1,91 @@
-Add special rule for 7:s
-Add depth-limited minmax with heuristic function
-Memoization in maxn: many move orders reach identical states, so a transposition table keyed on (sorted hands, hand_info, highest_value, ...) can cut work a lot.
-Fewer determinizations: your simulations=100 multiplies the whole cost. Dropping it to 10-20 gives a 5-10x speedup, with noisier values
-
-Add an apply_action that doesnt copy state for the rollout_phase, since rollout phase only cares about the output (winner)
-
-
-Change hand represenatition form list of cards to 13 long array counter 
+TODO
+Ranked by urgency, most needed first. Performance items assume tournament.py runs under PyPy.
+Baseline: output/prof.out (highest vs mixed:maxn=200,mcts=2000,limit=4, 7-card hands) spends
+72 of 86 s in choose_move_mcts: get_legal_moves 19 s, apply_action_inplace 18 s,
+determinize_state 18 s (mostly shuffle), maxn 10 s.
 
 
-Look at determinization 
+== 1. Urgent ==
+
+1.1 Fix tests/test_determinize.py
+    - Still uses the removed hand_info field and the old determinize_state(state, self_index)
+      signature, so it fails. Rewrite it against min_value / unknown_pool.
+    - Do this first: the refactors below change engine internals and need a working test as
+      a safety net (especially the chi-square uniformity check on determinize_state).
+
+1.2 Pick rollout moves directly instead of enumerating all legal moves (mcts.py, policies.py)
+    - Every rollout step calls get_legal_moves (combinations -> set -> sorted) just so the
+      policy can pick one move.
+    - Give each policy a rollout_move(state) -> move that computes its choice from the hand:
+      highest = top move_length cards if all >= highest_value, else the lowest ones;
+      keeplow / dump similar. Only random still needs to enumerate (or sample) moves.
+    - Keep get_legal_moves for the tree phase and for validation in tournament.py.
+
+1.3 Sample hidden hands without shuffling the whole pool (engine.determinize_state)
+    - Every MCTS iteration copies the state and shuffles the full unknown pool (~40 cards).
+    - Unconstrained case: random.sample(pool, k), or a partial Fisher-Yates stopping after
+      k = sum(opponent hand sizes) swaps.
+    - Constrained case: pre-split the pool by the min_value thresholds instead of scanning
+      card by card.
+    - Don't copy opponents' hands just to overwrite them.
+
+1.4 Store hands as immutable sorted tuples (state.py, engine.py, minmax.py)
+    - Applying a move replaces only the acting player's tuple; the rest are shared, so
+      State.copy() copies no hands.
+    - Removes the sorted() calls in get_legal_moves and _state_key; the lowest response is
+      just hand[:k]; the MaxN cache key becomes `hands` itself.
+    - Replaces the old "13-long count array" idea: for hands of <= 7 cards, sorted tuples
+      are cheaper to copy and compare, and already work as a cache key.
+
+
+== 2. High ==
+
+2.1 Alpha-beta pruning in MaxN (minmax.py)
+    - get_utilities is always zero-sum. With 2 players MaxN is exactly minimax, so use
+      negamax with alpha-beta and order moves (highest cards first).
+    - 3+ players: Korf's shallow pruning works since utilities are bounded.
+    - Most important if the mixed agent's `limit` is raised: MaxN cost grows very fast
+      with hand size.
+
+2.2 Keep only the current trick instead of the whole move history (state.py, engine.py)
+    - State.copy() copies played_moves (the whole game) every time; lead/response is
+      derived from len(played_moves) % n.
+    - Store the current trick (tuple of moves) plus a set/Counter of seen cards for
+      unknown_pool. get_utilities and _state_key only use the last n moves anyway.
+    - Keep the full history in tournament.py's game loop if needed for logging.
+
+
+== 3. Medium ==
+
+3.1 Don't solve identical determinizations twice (minmax.choose_move_maxn)
+    - With small hands many of the samples are the same world; in the 2-player endgame the
+      hidden hand is often fully known.
+    - Collect distinct sampled worlds with counts, solve each once, take a weighted mean.
+    - If len(unknown_pool) == sum(opponent hand sizes) there is one possible world: run once.
+
+3.2 Keep the MaxN cache for a whole game (agents.SearchAgent)
+    - The cache key is the full perfect-information state, so values don't depend on the
+      determinization or the observer.
+    - Store the cache on the agent for the length of a game; clear it between games to
+      bound memory. Later turns are subtrees of positions solved earlier.
+
+3.3 Apply/undo moves in place in MaxN instead of copying (minmax.maxn)
+    - Each node copies the full state (562k State.copy calls in the profile).
+    - Apply in place, recurse, undo: restore removed cards, highest_value, round_leader,
+      min_value[p], current_player, move_length.
+    - Matters less once 1.4 and 2.2 make copies cheap; re-profile before doing this.
+
+
+== 4. Low ==
+
+4.1 Count cards left instead of scanning hands in is_game_over (3.3M calls).
+4.2 apply_action_inplace: use min(move) >= highest_value instead of all([...]).
+4.3 Fewer, longer-lived pool workers: PyPy's JIT warms up separately in each worker.
+4.4 Tune simulation counts: maxn sims=100-200 multiplies the whole cost; 10-20 gives a
+    5-10x speedup with noisier values. Re-check strength after 3.1, which removes much of
+    the duplicate work for free.
+
+
+Not currently in scope:
+- Add special rule for 7:s
+- Add depth-limited minmax with heuristic function

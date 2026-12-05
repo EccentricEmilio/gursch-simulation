@@ -4,7 +4,7 @@ A Python engine for the card game *Gursch* (also called Cucumber or Gurka), buil
 simulate many games between different playing strategies and compare how well they do.
 There is no user interface: games are played between automated agents from the command line.
 
-The rules are in [`rules.txt`](rules.txt).
+The rules are in [`documentation/rules.txt`](documentation/rules.txt).
 
 ## Setup
 
@@ -12,7 +12,7 @@ Requires Python 3.12. The engine uses only the standard library; the tests also 
 
 ```bash
 python -m venv .venv
-.venv/bin/pip install pytest scipy
+.venv/bin/pip install -r documentation/requirements.txt
 ```
 
 ## Usage
@@ -38,22 +38,33 @@ Agent spec format: `name[:key=value,key=value]`
 | `mcts` | `iters`, `c`, `rollout` | Monte Carlo tree search over sampled opponent hands |
 | `mixed` | `maxn`, `mcts`, `c`, `limit`, `rollout` | MaxN when the hand has at most `limit` cards, MCTS otherwise |
 
-Run `python tournament.py --help` for all options.
-
-### Benchmark
-
-`benchmark.py` times a single move decision for MaxN and MCTS across player counts,
-hand sizes and simulation counts:
-
-```bash
-python benchmark.py --model 1 2 --players 2 3 --hands 3 4 --sims 10 50 --budget 10
-```
+Run `python tournament.py --help` for all options. For long runs, use `pypy3` instead of `python`: the engine is pure Python, so it runs much faster under PyPy.
 
 ### Tests
 
+The tests use [pytest](https://docs.pytest.org/), configured in `pytest.ini`. Run them with
+the CPython venv rather than PyPy, since they need `scipy`.
+
 ```bash
-python -m pytest tests/
+python -m pytest                                    # everything (about 2 s)
+python -m pytest tests/test_get_utilities.py        # one file
+python -m pytest tests/test_get_legal_moves.py::test_exact_moves                          # one test
+python -m pytest "tests/test_get_legal_moves.py::test_exact_moves[response-cannot-beat]"  # one case
+python -m pytest -k determinize                     # tests whose name matches
 ```
+
+How they work:
+
+- Each file covers one part of the engine: legal moves, scoring, state copying,
+  sampling hidden hands (`test_determinize.py`) and the MaxN search.
+- Rule tests check exact results for small hand-picked positions, plus random
+  games for properties that must always hold (every move is legal, scores sum to zero).
+- `test_determinize.py` also checks that hidden hands are dealt uniformly: it samples
+  thousands of hands and compares the counts with the expected distribution using a
+  chi-square test.
+- All randomness is seeded, so a failing test fails the same way every run.
+- Test cases are listed with `pytest.mark.parametrize` and named, so a failure
+  reports which case broke, e.g. `test_exact_moves[response-cannot-beat]`.
 
 ## Code layout
 
@@ -66,4 +77,4 @@ Cards are plain integers from 2 to 14 (ace = 14). A move is a tuple of cards.
 
 ## Not implemented
 
-- The variant where sevens act as jokers (described in `rules.txt`).
+- The variant where sevens act as jokers (described in `documentation/rules.txt`); out of scope for now.
