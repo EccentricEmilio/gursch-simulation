@@ -1,51 +1,39 @@
-import sys
-from pathlib import Path
+import random
 
-# Add the repository root to Python's import path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import pytest
 
-from gursh import engine as gu_engine, state as gu_state, agents as gu_agents
-
-def test_get_utilities():
-    played_moves = [
-        [9, 9],
-        [10, 11],
-        [2, 7],
-    ]
-    state = gu_state.create_new_state(hands=[[], [], []], player_count=3, played_moves=played_moves)
-    print(state)
-    utils = gu_engine.get_utilities(state)
-    print(utils)
-    assert len(utils) == len(state.hands), "length should be same as amount of players"
-    assert sum(utils) == 0, "sum should be 0"
+from gursh import agents, engine, state as gu_state
 
 
-def test_random_state():
-    agents: list[gu_agents.RandomAgent] = [gu_agents.RandomAgent()] * 3
+@pytest.mark.parametrize("played_moves, expected", [
+    # Seats (current_player=0 moved last): [2, 7] -> 0, [9, 9] -> 1, [10, 11] -> 2.
+    # Seat 2 has the highest sum (21) and pays 21 to each other player.
+    pytest.param([(9, 9), (10, 11), (2, 7)], [21, 21, -42], id="single-loser"),
+    # Seats 1 and 2 tie on 21 and share the cost of paying seat 0.
+    pytest.param([(10, 11), (14, 7), (2, 3)], [21, -10.5, -10.5], id="two-tied-losers"),
+    # Everyone ties: nothing changes hands.
+    pytest.param([(9,), (9,), (9,)], [0.0, 0.0, 0.0], id="all-tied"),
+])
+def test_get_utilities_exact(played_moves, expected):
+    state = gu_state.create_new_state(hands=[[], [], []], player_count=3,
+                                      played_moves=played_moves)
+    assert engine.get_utilities(state) == expected
 
-    state = gu_state.create_new_state(player_count=len(agents), hand_size=5)
-    print("Hands: ", state.hands)
+
+@pytest.mark.parametrize("seed", range(20))
+def test_random_game_is_zero_sum(seed):
+    random.seed(seed)
+    player_count = random.choice((2, 3, 4))
+    players = [agents.PolicyAgent("random") for _ in range(player_count)]
+    state = gu_state.create_new_state(player_count=player_count, hand_size=5)
 
     while not state.is_game_over():
-        current_player = state.current_player
+        legal = engine.get_legal_moves(state)
+        action = players[state.current_player].get_action(
+            state.get_observable_state(state.current_player), legal)
+        assert action in legal, f"illegal action {action}; legal: {legal}"
+        state = engine.apply_action(state, action)
 
-        obs = state.get_observable_state(current_player)
-
-        legal_actions = gu_engine.get_legal_moves(state)
-        action = agents[current_player].get_action(obs, legal_actions)
-        if not action in legal_actions:
-            raise ValueError(f"Illegal action {action} for player {current_player}. Legal actions: {legal_actions}")
-        print(f"Player {current_player} plays {action}")
-        state = gu_engine.apply_action(state, action)
-
-    print("State", state)
-
-    utils =  gu_engine.get_utilities(state)
-    print(utils)
-    assert state.is_game_over() == True, "game should be over"
-    assert len(utils) == len(state.hands), "length should be same as amount of players"
-    assert sum(utils) == 0, "sum should be 0"
-
-
-if __name__ == "__main__":
-    test_random_state()
+    utils = engine.get_utilities(state)
+    assert len(utils) == player_count
+    assert sum(utils) == pytest.approx(0)
