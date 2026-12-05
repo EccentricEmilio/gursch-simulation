@@ -1,3 +1,4 @@
+from collections import Counter
 from dataclasses import dataclass, field
 from random import shuffle
 from typing import cast
@@ -114,9 +115,38 @@ def create_new_state(
         hands: list | None = None, 
         player_count: int = 2, 
         hand_size: int = 3, 
-        played_moves: list | None = None) -> State:    
+        played_moves: list | None = None) -> State:
+    '''
+    Deal a new game, or build one from the given hands.
+    Raises ValueError if the deal is impossible: fewer than 2 players, a hand
+    size below 1 or not fitting in the 52-card deck, or (with `hands` given)
+    a hand count that doesn't match player_count, cards outside 2-14, or any
+    rank used more than 4 times across hands and played_moves.
+    '''
     # fresh list per call
     played_moves = list(played_moves) if played_moves is not None else []
+
+    if player_count < 2:
+        raise ValueError(f"need at least 2 players, got {player_count}")
+
+    if hands is None:
+        if hand_size < 1:
+            raise ValueError(f"hand_size must be at least 1, got {hand_size}")
+        if player_count * hand_size > 52:
+            raise ValueError(
+                f"{player_count} players x {hand_size} cards = "
+                f"{player_count * hand_size} exceeds the 52-card deck"
+            )
+    else:
+        if len(hands) != player_count:
+            raise ValueError(f"got {len(hands)} hands for player_count={player_count}")
+        cards = [c for h in hands for c in h] + [c for m in played_moves for c in m]
+        bad = [c for c in cards if not (isinstance(c, int) and 2 <= c <= 14)]
+        if bad:
+            raise ValueError(f"cards must be ints from 2 to 14, got {bad}")
+        over = {rank: n for rank, n in Counter(cards).items() if n > 4}
+        if over:
+            raise ValueError(f"ranks used more than 4 times (rank: count): {over}")
 
     deck = list(range(2, 15)) * 4
     shuffle(deck)

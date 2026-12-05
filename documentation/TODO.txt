@@ -7,12 +7,6 @@ determinize_state 18 s (mostly shuffle), maxn 10 s.
 
 == 1. Urgent ==
 
-1.1 Fix tests/test_determinize.py
-    - Still uses the removed hand_info field and the old determinize_state(state, self_index)
-      signature, so it fails. Rewrite it against min_value / unknown_pool.
-    - Do this first: the refactors below change engine internals and need a working test as
-      a safety net (especially the chi-square uniformity check on determinize_state).
-
 1.2 Pick rollout moves directly instead of enumerating all legal moves (mcts.py, policies.py)
     - Every rollout step calls get_legal_moves (combinations -> set -> sorted) just so the
       policy can pick one move.
