@@ -8,6 +8,9 @@
 #   RUN_NAME=big-sweep ./run_tournaments.sh         # write to another folder
 #   PYTHON=.venv/bin/python ./run_tournaments.sh    # force an interpreter
 #
+# On Windows, run it from Git Bash (bash run_tournaments.sh); the Windows venv
+# layout (.venv/Scripts/python.exe) is picked up automatically.
+#
 # Resumable: tournaments whose JSON file already exists in the folder are
 # skipped, so after Ctrl+C just run the script again with the same RUN_NAME.
 # File names include every setting that affects results (also games and seed),
@@ -39,7 +42,7 @@ PLAYER_COUNTS=(2 3)            # total players, including the search agent
 HAND_SIZES=(5 7)
 
 NUM_GAMES=100
-WORKERS=0                      # 0 = all CPUs
+WORKERS=6                      # 0 = all CPUs
 SEED=42                        # same seed for every tournament, so they all play the same deals
 
 RUN_NAME="${RUN_NAME:-sweep}"  # results go to output/tournaments/$RUN_NAME/
@@ -47,7 +50,10 @@ RUN_NAME="${RUN_NAME:-sweep}"  # results go to output/tournaments/$RUN_NAME/
 # ---------------------------------------------------------------------------
 
 if [[ -z "${PYTHON:-}" ]]; then
-    if command -v pypy3 >/dev/null 2>&1; then PYTHON=pypy3; else PYTHON=.venv/bin/python; fi
+    if command -v pypy3 >/dev/null 2>&1; then PYTHON=pypy3
+    elif [[ -x .venv/bin/python ]]; then PYTHON=.venv/bin/python             # Linux / macOS venv
+    elif [[ -x .venv/Scripts/python.exe ]]; then PYTHON=.venv/Scripts/python.exe  # Windows venv (Git Bash)
+    else PYTHON=python3; fi
 fi
 
 OUT_DIR="output/tournaments/$RUN_NAME"
