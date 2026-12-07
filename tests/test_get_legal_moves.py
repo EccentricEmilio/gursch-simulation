@@ -60,8 +60,8 @@ def test_response_moves_well_formed(seed):
 def test_exact_moves(lead, responder_hand, expected):
     state = gu_state.create_new_state(hands=[[9, 9, 13], [2, 3, 4]], player_count=2)
     if lead is None:
-        state.hands[0] = responder_hand
+        state.hands[0] = tuple(responder_hand)
     else:
         state = engine.apply_action(state, lead)
-        state.hands[1] = responder_hand
+        state.hands[1] = tuple(responder_hand)
     assert sorted(engine.get_legal_moves(state)) == expected

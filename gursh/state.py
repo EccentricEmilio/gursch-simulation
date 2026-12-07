@@ -54,7 +54,9 @@ class ObservableState:
 
 @dataclass
 class State:
-    hands: list[list[int]]
+    hands: list[tuple[int, ...]] # one sorted (ascending) tuple per player.
+                                 # Immutable, so copies and states may share
+                                 # them; a move replaces the mover's tuple.
     min_value: list[int]
     current_player: int # index of hands
 
@@ -66,7 +68,7 @@ class State:
 
     def copy(self) -> "State":
         return State(
-            hands=[hand[:] for hand in self.hands],
+            hands=self.hands[:],
             min_value=self.min_value[:],
             current_player=self.current_player,
             played_moves=self.played_moves[:],
@@ -156,8 +158,8 @@ def create_new_state(
             deck[i * hand_size:(i + 1) * hand_size]
             for i in range(player_count)
         ]
-    else:
-        hands = [h[:] for h in hands]
+
+    hands = [tuple(sorted(h)) for h in hands]
 
     min_value = [2] * player_count
 
@@ -176,7 +178,8 @@ def state_from_observable(obs: "ObservableState") -> "State":
     '''
     Reconstruct a full State from what a single player (obs.viewer) can
     actually see, for feeding into determinize_state / choose_move_maxn.
-    Each card that's None (hidden) becomes a -1 sentinel placeholder;
+    Each card that's None (hidden) becomes a -1 sentinel placeholder
+    (hands come back as sorted tuples, like State.hands);
     any card that's already a real int (obs.viewer's own hand, and any
     future partially-revealed opponent card) passes through unchanged.
     determinize_state only ever reads len(state.hands[i]) for i !=
@@ -185,7 +188,7 @@ def state_from_observable(obs: "ObservableState") -> "State":
     value - only their count matters.
     '''
     hands = [
-        [-1 if card is None else card for card in hand]
+        tuple(sorted(-1 if card is None else card for card in hand))
         for hand in obs.hands
     ]
 

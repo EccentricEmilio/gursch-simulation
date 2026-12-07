@@ -20,7 +20,7 @@ def _state_key(state: State) -> tuple:
 
     return (
         state.current_player,
-        tuple(tuple(sorted(h)) for h in state.hands),
+        tuple(state.hands),  # hands are sorted tuples already
         state.highest_value,
         state.move_length,
         state.round_leader,

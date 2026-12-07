@@ -47,11 +47,10 @@ def choose_move_mcts(state: State, iterations: int = 1000, c: float = 0.7, rollo
         expanded = False        # True once we have left the tree (expansion done)
 
         while not det.is_game_over():
-            legal = engine.get_legal_moves(det)
-
             if not expanded:
                 # Phase 1 (SELECTION) and Phase 2 (EXPANSION): we are still
                 # inside the tree, so pick moves with the tree policy.
+                legal = engine.get_legal_moves(det)
                 player = det.current_player
 
                 # Count that each existing child was available this time
@@ -78,8 +77,9 @@ def choose_move_mcts(state: State, iterations: int = 1000, c: float = 0.7, rollo
                 node = node.children[action]
                 path.append(node)
             else:
-                # Phase 3: SIMULATION (rollout)
-                action = rollout_policy(det, legal)
+                # Phase 3: SIMULATION (rollout). The policy picks its move
+                # straight from the hand, without enumerating legal moves.
+                action = rollout_policy(det)
 
             engine.apply_action_inplace(det, action)
 

@@ -7,7 +7,7 @@ class PolicyAgent:
         self.policy = POLICIES[policy]
     
     def get_action(self, obs: ObservableState, actions: list[tuple[int, ...]]) -> tuple[int, ...]:
-        return self.policy(state_from_observable(obs), actions)
+        return self.policy(state_from_observable(obs))
 
 
 class SearchAgent:

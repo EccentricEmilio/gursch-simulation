@@ -8,7 +8,7 @@ from gursh.state import State, create_new_state
 
 def _endgame() -> State:
     # Player 0 leads holding [2, 14]; player 1 holds [5, 6].
-    return State(hands=[[2, 14], [5, 6]], min_value=[2, 2], current_player=0)
+    return State(hands=[(2, 14), (5, 6)], min_value=[2, 2], current_player=0)
 
 
 @pytest.mark.parametrize("lead, expected", [
