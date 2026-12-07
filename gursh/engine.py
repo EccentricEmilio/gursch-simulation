@@ -1,3 +1,4 @@
+from bisect import bisect_left
 from collections import Counter
 import itertools
 import random
@@ -95,48 +96,69 @@ def apply_action(state: State, move: tuple[int, ...]) -> State:
 FULL_DECK = Counter({rank: 4 for rank in range(2, 15)})
 def unknown_pool(state: State) -> list[int]:
     '''
-    Returns unknown pool of state from .current_player's perspective
-    The pool is not shuffled
+    Returns unknown pool of state from .current_player's perspective,
+    sorted ascending (determinize_state relies on the order)
     '''
     known = Counter(state.hands[state.current_player]) + Counter([v for move in state.played_moves for v in move])
     pool_counts = FULL_DECK - known
-    unknown_pool = list(pool_counts.elements())
-    return unknown_pool
+    return sorted(pool_counts.elements())
+
 
 def determinize_state(state: State, unknown_pool: list[int]) -> State:
     '''
-    Sample a plausible joint assignment of hands for every player other than .current_player
+    Sample a plausible joint assignment of hands for every player other than .current_player.
+    unknown_pool must be sorted ascending, as unknown_pool() returns it.
+
+    Opponents with a min_value bound are dealt first, highest bound first, each
+    a uniform sample of the remaining cards >= its bound; everyone else then
+    gets a uniform sample of what is left. Cards are drawn with a partial
+    Fisher-Yates shuffle that stops once every hand is dealt, instead of
+    shuffling the whole pool.
     '''
-    other_i = [i for i in range(len(state.hands)) if i != state.current_player]
-    det_state = state.copy()
+    me = state.current_player
+    hands = state.hands
+    n = len(hands)
+    min_value = state.min_value
+    randrange = random.randrange
 
+    new_hands: list = [None] * n
+    new_hands[me] = hands[me][:]
+
+    # Dealt cards are swapped to pool[end:] and end moves down. pool[:end]
+    # stays partitioned around each later (lower) bound - its cards below the
+    # bound come before its cards >= the bound - so bisect still finds them.
     pool = unknown_pool[:]
-    random.shuffle(pool)
+    end = len(pool)
 
-    # If no restrictions
-    if all(state.min_value[i] <= 2 for i in other_i):
-        pos = 0
-        for i in other_i:
-           n = len(state.hands[i])
-           det_state.hands[i] = pool[pos:pos +n]
-           pos += n
-        return det_state
+    def deal(i: int, start: int) -> None:
+        nonlocal end
+        need = len(hands[i])
+        if end - start < need:
+            raise RuntimeError(
+                f"player {i} needs {need} cards >= {min_value[i]}, "
+                f"only {end - start} left in the pool"
+            )
+        for _ in range(need):
+            j = randrange(start, end)
+            end -= 1
+            pool[j], pool[end] = pool[end], pool[j]
+        new_hands[i] = pool[end:end + need]
 
-    # Claude
-    for i in sorted(other_i, key=lambda j: state.min_value[j], reverse=True):
-        need = len(state.hands[i])
-        bound = state.min_value[i]
-        chosen, rest = [ ], []
-        for c in pool:
-            if len(chosen) < need and c >= bound:
-                chosen.append(c)
-            else:
-                rest.append(c)
-        if len(chosen) < need:
-            raise RuntimeError  
-        det_state.hands[i] = chosen
-        pool = rest
-    return det_state
+    others = [i for i in range(n) if i != me]
+    others.sort(key=lambda j: min_value[j], reverse=True)
+    for i in others:
+        bound = min_value[i]
+        deal(i, bisect_left(pool, bound, 0, end) if bound > 2 else 0)
+
+    return State(
+        hands=new_hands,
+        min_value=min_value[:],
+        current_player=me,
+        played_moves=state.played_moves[:],
+        highest_value=state.highest_value,
+        move_length=state.move_length,
+        round_leader=state.round_leader,
+    )
 
 
 def get_utilities(state: State):
