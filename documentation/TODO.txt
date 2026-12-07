@@ -7,14 +7,6 @@ determinize_state 18 s (mostly shuffle), maxn 10 s.
 
 == 1. Urgent ==
 
-1.2 Pick rollout moves directly instead of enumerating all legal moves (mcts.py, policies.py)
-    - Every rollout step calls get_legal_moves (combinations -> set -> sorted) just so the
-      policy can pick one move.
-    - Give each policy a rollout_move(state) -> move that computes its choice from the hand:
-      highest = top move_length cards if all >= highest_value, else the lowest ones;
-      keeplow / dump similar. Only random still needs to enumerate (or sample) moves.
-    - Keep get_legal_moves for the tree phase and for validation in tournament.py.
-
 1.3 Sample hidden hands without shuffling the whole pool (engine.determinize_state)
     - Every MCTS iteration copies the state and shuffles the full unknown pool (~40 cards).
     - Unconstrained case: random.sample(pool, k), or a partial Fisher-Yates stopping after

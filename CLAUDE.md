@@ -36,7 +36,7 @@ State and rules are split into plain data + free functions (not methods on an en
   - `unknown_pool` + `determinize_state`: sample opponents' hidden hands from the cards not seen by `current_player`, honoring `min_value` constraints.
 - **`gursh/minmax.py`** — perfect-information MaxN with a transposition table keyed by `_state_key`; `choose_move_maxn` averages MaxN values over many determinizations.
 - **`gursh/mcts.py`** — single-observer ISMCTS (`choose_move_mcts`): one determinization per iteration, UCB using per-child `availability` instead of parent visits, utilities scaled to ~[-1, 1]. Returns root visit counts.
-- **`gursh/policies.py`** — cheap heuristic `POLICIES` dict (`highest`, `random`, `dump`, `keeplow`), used both as standalone agents and as MCTS rollout policies.
+- **`gursh/policies.py`** — cheap heuristic `POLICIES` dict (`highest`, `random`, `dump`, `keeplow`), used both as standalone agents and as MCTS rollout policies. A policy is `policy(state) -> move` and computes its move straight from the hand (only `random` enumerates legal moves); `tests/test_policies.py` checks each one against picking the best of `get_legal_moves` by its key.
 - **`gursh/agents.py`** — the agent interface is `get_action(obs: ObservableState, legal_moves) -> move`. `SearchAgent` uses MaxN when the hand size ≤ `maxn_limit`, otherwise MCTS (`maxn_limit=99` → pure MaxN, `0` → pure MCTS).
 - **`tournament.py`** — `AGENT_TYPES` registry maps spec names to agent constructors + parameter parsers; games run in a multiprocessing pool with seat rotation. Add new agent types here to make them usable from the CLI.
 
