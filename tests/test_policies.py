@@ -51,9 +51,9 @@ def test_policy_matches_best_legal_move(name):
 ])
 def test_policy_response_exact(hand, expected):
     # Player 0 led (9, 9); player 1 must answer with two cards.
-    state = State(hands=[[9, 9, 2], [2, 3]], min_value=[2, 2], current_player=0)
+    state = State(hands=[(2, 9, 9), (2, 3)], min_value=[2, 2], current_player=0)
     state = engine.apply_action(state, (9, 9))
-    state.hands[1] = hand
+    state.hands[1] = tuple(hand)
     for name, move in expected.items():
         assert policies.POLICIES[name](state) == move, f"{name} on {hand}"
 

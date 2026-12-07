@@ -95,6 +95,9 @@ def test_determinize_state_invariants(player_count: int) -> None:
                 f"player {i} hand size changed: "
                 f"{len(state.hands[i])} -> {len(det.hands[i])}"
             )
+            assert isinstance(det.hands[i], tuple) and list(det.hands[i]) == sorted(det.hands[i]), (
+                f"player {i} hand {det.hands[i]!r} is not a sorted tuple"
+            )
             if i != me:
                 assert all(c >= state.min_value[i] for c in det.hands[i]), (
                     f"player {i} got {det.hands[i]}, below min_value {state.min_value[i]}"
@@ -171,7 +174,7 @@ def _bounded_opponent() -> State:
     # is unconstrained: player 1's hand should be a uniform draw from the
     # pool cards >= 9, and the 9s/10s must not be skewed toward player 2.
     return State(
-        hands=[[2, 5, 9, 13], [9, 11, 12, 14], [3, 4, 6, 10]],
+        hands=[(2, 5, 9, 13), (9, 11, 12, 14), (3, 4, 6, 10)],
         min_value=[2, 9, 2],
         current_player=0,
     )

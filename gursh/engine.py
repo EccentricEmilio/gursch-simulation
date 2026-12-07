@@ -7,7 +7,7 @@ from .state import State
 
 def get_legal_moves(state: State) -> list[tuple[int, ...]]:
     moves: list[tuple[int, ...]] = []
-    sorted_hand = sorted(state.hands[state.current_player])
+    sorted_hand = state.hands[state.current_player]  # hands are kept sorted
 
     if len(state.played_moves) % len(state.hands) == 0:
         # Lead
@@ -23,7 +23,7 @@ def get_legal_moves(state: State) -> list[tuple[int, ...]]:
         cards_above_highest = [c for c in sorted_hand if c >= state.highest_value]
         moves_above_highest = set(itertools.combinations(cards_above_highest, state.move_length))
         
-        lowest_move = tuple(sorted_hand[:state.move_length])
+        lowest_move = sorted_hand[:state.move_length]
         moves = sorted(moves_above_highest)
         # Lowest move
         # Dont add the lowest move if it is already in moves_above_highest
@@ -49,9 +49,11 @@ def apply_action_inplace(state: State, move: tuple[int, ...]) -> None:
     if is_lead_move:
         state.move_length = len(move)
 
-    # Update .hands
+    # Update .hands: replace the mover's tuple (removing cards keeps it sorted)
+    hand = list(state.hands[state.current_player])
     for c in move:
-        state.hands[state.current_player].remove(c)
+        hand.remove(c)
+    state.hands[state.current_player] = tuple(hand)
 
     # Update .played_moves
     state.played_moves.append(move)
@@ -122,7 +124,7 @@ def determinize_state(state: State, unknown_pool: list[int]) -> State:
     randrange = random.randrange
 
     new_hands: list = [None] * n
-    new_hands[me] = hands[me][:]
+    new_hands[me] = hands[me]  # immutable tuple, safe to share
 
     # Dealt cards are swapped to pool[end:] and end moves down. pool[:end]
     # stays partitioned around each later (lower) bound - its cards below the
@@ -142,7 +144,7 @@ def determinize_state(state: State, unknown_pool: list[int]) -> State:
             j = randrange(start, end)
             end -= 1
             pool[j], pool[end] = pool[end], pool[j]
-        new_hands[i] = pool[end:end + need]
+        new_hands[i] = tuple(sorted(pool[end:end + need]))
 
     others = [i for i in range(n) if i != me]
     others.sort(key=lambda j: min_value[j], reverse=True)

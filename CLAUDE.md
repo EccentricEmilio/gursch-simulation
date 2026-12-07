@@ -30,7 +30,7 @@ Use the project venv at `.venv` (Python 3.12). The engine uses only the standard
 
 State and rules are split into plain data + free functions (not methods on an engine object):
 
-- **`gursh/state.py`** — `State` dataclass (mutable, no rules). Cards are plain ints 2–14 (A=14). `ObservableState` is a per-viewer view where opponents' cards are `None`; `state_from_observable` turns it back into a `State` with `-1` placeholders, which is what agents pass into search.
+- **`gursh/state.py`** — `State` dataclass (mutable, no rules). Cards are plain ints 2–14 (A=14). Each hand is an immutable tuple sorted ascending, so `State.copy()` shares hand tuples and applying a move replaces only the mover's tuple. `ObservableState` is a per-viewer view where opponents' cards are `None`; `state_from_observable` turns it back into a `State` with `-1` placeholders, which is what agents pass into search.
 - **`gursh/engine.py`** — all rules as functions over `State`:
   - `get_legal_moves`, `apply_action` (copies) / `apply_action_inplace` (used in MCTS rollouts for speed), `get_utilities`.
   - `unknown_pool` + `determinize_state`: sample opponents' hidden hands from the cards not seen by `current_player`, honoring `min_value` constraints. `unknown_pool` returns the pool sorted ascending and `determinize_state` relies on that (it bisects for each bound and deals with a partial Fisher-Yates).
@@ -42,6 +42,7 @@ State and rules are split into plain data + free functions (not methods on an en
 
 ### Implicit state conventions (easy to break)
 
+- Hands are sorted tuples, never lists: `get_legal_moves`, the policies and `minmax._state_key` rely on it (no re-sorting), and anything building a `State` by hand must pass sorted tuples (`create_new_state` sorts for you).
 - Moves are tuples of ints. A round is `len(hands)` moves; whether a move is a lead or a response is derived from `len(played_moves) % n_players` (there is no explicit "played this round" field).
 - On a lead, `move_length` is set; responders must play `move_length` cards all `>= highest_value`, or else their lowest `move_length` cards.
 - `min_value[i]` is public knowledge: when player `i` plays below the highest value (forced lowest), all their remaining cards are known to be `>= max(that move)`. `determinize_state` relies on it.

@@ -7,13 +7,8 @@ determinize_state 18 s (mostly shuffle), maxn 10 s.
 
 == 1. Urgent ==
 
-1.4 Store hands as immutable sorted tuples (state.py, engine.py, minmax.py)
-    - Applying a move replaces only the acting player's tuple; the rest are shared, so
-      State.copy() copies no hands.
-    - Removes the sorted() calls in get_legal_moves and _state_key; the lowest response is
-      just hand[:k]; the MaxN cache key becomes `hands` itself.
-    - Replaces the old "13-long count array" idea: for hands of <= 7 cards, sorted tuples
-      are cheaper to copy and compare, and already work as a cache key.
+(1.2-1.4 done: direct rollout moves, partial Fisher-Yates determinization,
+ hands as sorted tuples.)
 
 
 == 2. High ==
@@ -51,7 +46,7 @@ determinize_state 18 s (mostly shuffle), maxn 10 s.
     - Each node copies the full state (562k State.copy calls in the profile).
     - Apply in place, recurse, undo: restore removed cards, highest_value, round_leader,
       min_value[p], current_player, move_length.
-    - Matters less once 1.4 and 2.2 make copies cheap; re-profile before doing this.
+    - Matters less now that hands are shared tuples (1.4), and once 2.2 makes copies cheap; re-profile before doing this.
 
 
 == 4. Low ==
